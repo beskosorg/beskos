@@ -14,26 +14,39 @@
 	email postmaster@beskos.com
 }
 
+# Refuses to be rendered inside another site's frame (clickjacking). `X-Frame-Options` covers older
+# browsers; `frame-ancestors` is its replacement. Our own pages may still frame each other.
+(no_framing) {
+	header {
+		X-Frame-Options "SAMEORIGIN"
+		Content-Security-Policy "frame-ancestors 'self'"
+	}
+}
+
 # The public site.
 beskos.com, www.beskos.com {
+	import no_framing
 	encode gzip
 	reverse_proxy landing:3000
 }
 
 # The product: webmail, panel, and the API behind them on the same origin.
 app.beskos.com {
+	import no_framing
 	encode gzip
 	reverse_proxy app:80
 }
 
 # Mail clients look here for autoconfiguration, which the API answers under /.well-known.
 mail.beskos.com {
+	import no_framing
 	encode gzip
 	reverse_proxy app:80
 }
 
 # The API's own name, kept because clients and the desktop application may still hold it.
 api.beskos.com {
+	import no_framing
 	encode gzip
 	reverse_proxy app:80
 }

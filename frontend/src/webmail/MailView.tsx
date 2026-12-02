@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import type { WebmailSession } from "./auth";
-import type { Mailbox, EmailAttachment, EmailSummary, UploadedBlob } from "../jmap/types";
+import type { Mailbox, EmailAttachment, EmailSummary, ReplyRef, UploadedBlob } from "../jmap/types";
 import { MailReader } from "./MailReader";
 import { Compose } from "./Compose";
 import { ScheduledModal } from "./ScheduledModal";
@@ -26,7 +26,7 @@ import { MailSelectionBanners } from "./MailSelectionBanners";
 import { MailListRow } from "./MailListRow";
 import { MailEmptyFolderModal } from "./MailEmptyFolderModal";
 
-type ComposeInit = { to?: string; cc?: string; subject?: string; body?: string; bodyHtml?: string; draftId?: string; attachFiles?: File[]; attachments?: UploadedBlob[] };
+type ComposeInit = { to?: string; cc?: string; subject?: string; body?: string; bodyHtml?: string; draftId?: string; attachFiles?: File[]; attachments?: UploadedBlob[] } & ReplyRef;
 
 export function MailView({ session, search, sub, sub2, advOpen = false, onAdvClose }: { session: WebmailSession; search: string; sub?: string; sub2?: string; advOpen?: boolean; onAdvClose?: () => void }) {
   const { t, i18n } = useTranslation();
@@ -416,6 +416,7 @@ export function MailView({ session, search, sub, sub2, advOpen = false, onAdvClo
       to: (m.to ?? []).map((a) => a.email).join(", "),
       subject: m.subject, body, bodyHtml: bodyHtml || undefined, draftId: id,
       attachments: attachments.length ? attachments : undefined,
+      inReplyTo: m.inReplyTo, references: m.references,
     });
   }
 

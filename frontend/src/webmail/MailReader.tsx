@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { MailService } from "../jmap/mail";
-import type { EmailAttachment, EmailFull, EmailAddress } from "../jmap/types";
+import type { EmailAttachment, EmailFull, EmailAddress, ReplyRef } from "../jmap/types";
 import { backend, contactsApi, settingsApi } from "./backend";
 import { toast } from "./toast";
 import { AiThinking } from "./Spinner";
@@ -27,7 +27,7 @@ export function MailReader({
   locale: string;
   me: string;
   isSpam?: boolean;
-  onReply: (draft: { to?: string; cc?: string; subject?: string; body?: string; bodyHtml?: string }) => void;
+  onReply: (draft: { to?: string; cc?: string; subject?: string; body?: string; bodyHtml?: string } & ReplyRef) => void;
   onDraftAI: (original: string, reply: { to?: string; cc?: string; subject?: string }) => void;
   onExtractTasks: (subject: string, body: string) => void;
   onSchedule: (subject: string) => void;
@@ -142,6 +142,8 @@ export function MailReader({
     subject: rePrefix("Re: ", m.subject),
     body: quoted(),
     bodyHtml: quotedHtml(),
+    inReplyTo: m.messageId,
+    references: [...(m.references ?? []), ...(m.messageId ?? [])],
   });
   // "Draft with AI": opens the assistant already with the REPLY context (recipient + "Re:"),
   // so the generated text turns into a reply instead of a new email.

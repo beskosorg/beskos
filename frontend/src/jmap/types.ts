@@ -52,7 +52,7 @@ export interface EmailAttachment {
 // A page of results: the messages + the total, for "1-50 of 35,547" and the arrows.
 export interface EmailPage { items: EmailSummary[]; total: number; position: number }
 
-export interface EmailFull extends EmailSummary {
+export interface EmailFull extends EmailSummary, ReplyRef {
   threadId?: string;            // conversation id (related messages share it)
   messageId?: string[];         // RFC822 Message-ID; the SAME message in different folders shares it
   sentAt?: string;               // date stamped by the sender (can differ from delivery)
@@ -71,7 +71,14 @@ export interface UploadedBlob {
   size: number;
 }
 
-export interface SendDraft {
+// The RFC 5322 threading headers of a reply (Message-IDs without angle brackets). Without them the
+// server cannot tell a reply from a new message, and the reply ends up in a conversation of its own.
+export interface ReplyRef {
+  inReplyTo?: string[];
+  references?: string[];
+}
+
+export interface SendDraft extends ReplyRef {
   from: EmailAddress;
   to: EmailAddress[];
   cc?: EmailAddress[];

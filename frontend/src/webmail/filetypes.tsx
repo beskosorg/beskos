@@ -1,3 +1,4 @@
+import type { JSX } from "react";
 // Icon per file type (monochrome, stroke currentColor). Different per extension.
 type P = { size?: number };
 const S = (size = 22) => ({

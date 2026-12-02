@@ -30,7 +30,7 @@ export function NotesPanel({ meetingId, title, isHost }: { meetingId: string; ti
   const [extract, setExtract] = useState(false);
   const [taskSeed, setTaskSeed] = useState<string | null>(null);
   const ta = useRef<HTMLTextAreaElement>(null);
-  const timer = useRef<ReturnType<typeof setTimeout>>();
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const typing = useRef(false);
 
   // The meeting's note IS a Note (migration 00133): same object the Notes app lists, same sharing,

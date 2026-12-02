@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { settingsApi } from "./backend";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { MailService } from "../jmap/mail";
-import type { UploadedBlob } from "../jmap/types";
+import type { ReplyRef, UploadedBlob } from "../jmap/types";
 import { backend, contactsApi } from "./backend";
 import { publicUrl } from "../apiBase";
 import { useFileDrop } from "./useFileDrop";
@@ -40,7 +40,7 @@ export function Compose({ service, from, onClose, initial, dockIndex = 0 }: {
   service: MailService;
   from: string;
   onClose: () => void;
-  initial?: { to?: string; cc?: string; subject?: string; body?: string; bodyHtml?: string; draftId?: string; attachFiles?: File[]; attachments?: UploadedBlob[] };
+  initial?: { to?: string; cc?: string; subject?: string; body?: string; bodyHtml?: string; draftId?: string; attachFiles?: File[]; attachments?: UploadedBlob[] } & ReplyRef;
   dockIndex?: number; // position in the window stack (0 = rightmost) — like Gmail
 }) {
   const { t } = useTranslation();
@@ -180,7 +180,7 @@ export function Compose({ service, from, onClose, initial, dockIndex = 0 }: {
     textBody: (() => { const b = (editor.current?.innerText ?? "") + bigAttBlock(); return b.endsWith("\n") ? b : b + "\n"; })(),
     // We always send HTML (like Gmail): preserves formatting, images, links, and the HTML signature.
     htmlBody: `<div>${editor.current?.innerHTML ?? ""}${bigAttBlockHtml()}</div>`,
-    attachments: atts,
+    attachments: atts, inReplyTo: initial?.inReplyTo, references: initial?.references,
   });
 
   const saveDraft = useMutation({

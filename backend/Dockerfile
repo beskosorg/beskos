@@ -1,7 +1,7 @@
 # Builds the control plane (api, worker, and the CLI tools) as one multi-command image.
 # Community-edition image: no Manager or hosted per-tenant SES tooling (see backend/Dockerfile
 # in the private repository for those).
-FROM golang:1.25-alpine AS build
+FROM golang:1.26-alpine AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download

@@ -1,3 +1,4 @@
+import type { JSX } from "react";
 import { hostedBilling } from "../edition";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";

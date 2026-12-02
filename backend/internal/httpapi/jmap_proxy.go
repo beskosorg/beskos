@@ -20,14 +20,19 @@ func (s *Server) newJMAPProxy() http.Handler {
 	if err != nil {
 		log.Fatalf("jmap proxy: invalid Stalwart URL %q: %v", s.sw.BaseURL(), err)
 	}
-	rp := httputil.NewSingleHostReverseProxy(target)
-	rp.FlushInterval = -1 // real-time flush (required for the SSE eventsource)
-	base := rp.Director
-	rp.Director = func(r *http.Request) {
-		base(r)
-		r.Host = target.Host // Stalwart routes by Host; use the upstream one, not the public one
+	return &httputil.ReverseProxy{
+		FlushInterval: -1, // real-time flush (required for the SSE eventsource)
+		Rewrite: func(pr *httputil.ProxyRequest) {
+			// SetURL also sends the upstream Host: Stalwart routes by Host, not by the public name.
+			pr.SetURL(target)
+			// Keep the client chain as before: the incoming X-Forwarded-For plus this hop, and no
+			// X-Forwarded-Host/Proto, which Stalwart never received and could build URLs from.
+			pr.Out.Header["X-Forwarded-For"] = pr.In.Header["X-Forwarded-For"]
+			pr.SetXForwarded()
+			pr.Out.Header.Del("X-Forwarded-Host")
+			pr.Out.Header.Del("X-Forwarded-Proto")
+		},
 	}
-	return rp
 }
 
 // mountJMAPProxy wires the JMAP proxy (with credential brokering) into the webmail routes. Always

@@ -179,6 +179,7 @@ export class MailService {
   }
 
   private static readonly FULL_PROPS = ["id", "threadId", "messageId", "from", "to", "cc", "replyTo", "subject",
+    "inReplyTo", "references",
     "receivedAt", "sentAt", "preview", "hasAttachment", "keywords", "bodyValues", "textBody",
     "htmlBody", "attachments"];
 
@@ -435,6 +436,8 @@ export class MailService {
     };
     if (draft.cc?.length) email.cc = draft.cc;
     if (draft.bcc?.length) email.bcc = draft.bcc;
+    if (draft.inReplyTo?.length) email.inReplyTo = draft.inReplyTo;
+    if (draft.references?.length) email.references = draft.references;
 
     const hasHtml = !!draft.htmlBody;
     const bodyValues: Record<string, { value: string }> = { p1: { value: draft.textBody } };

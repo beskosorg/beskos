@@ -97,7 +97,7 @@ export function PresentationLayer({ room, viewerOnly }: { room: string; viewerOn
   // slideSize is updated when the page renders (avoids reading getBoundingClientRect on every move).
   const laserRef = useRef<HTMLSpanElement>(null);
   const slideSize = useRef({ w: 0, h: 0 });
-  const laserFade = useRef<ReturnType<typeof setTimeout>>();
+  const laserFade = useRef<ReturnType<typeof setTimeout>>(undefined);
   const showLaser = useCallback((x: number, y: number) => {
     const el = laserRef.current; if (!el || !slideSize.current.w) return;
     el.style.transform = `translate(${x * slideSize.current.w - 9}px, ${y * slideSize.current.h - 9}px)`;

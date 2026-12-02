@@ -85,7 +85,7 @@ echo "== screenshots =="
 cat > "$FRONT/_shot.mjs" <<'EOF'
 import pptr from "puppeteer-core";
 const B="http://localhost:5199",O=process.env.O;
-const b=await pptr.launch({executablePath:"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",headless:"new",args:["--no-sandbox"]});
+const b=await pptr.launch({executablePath:"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",headless:true,args:["--no-sandbox"]});
 const p=await b.newPage();const errs=[];p.on("pageerror",e=>errs.push(""+e));p.on("console",m=>{if(m.type()==="error")errs.push("console:"+m.text());});
 await p.setViewport({width:1480,height:920,deviceScaleFactor:1.5});
 const S=ms=>new Promise(r=>setTimeout(r,ms));

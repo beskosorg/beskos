@@ -5,8 +5,13 @@ title = "beskos"
 useDefault = true
 
 [allowlist]
-description = "Fixtures used by tests and e2e scripts; not credentials."
+description = "Fixtures used by tests and e2e scripts, and placeholders in docs; not credentials."
+# Matched against the whole finding, so a placeholder is recognised by its surrounding text.
+regexTarget = "match"
 regexes = [
+  '''BlobKey: "recording\.mp4"''',
+  '''_PASSWORD=<mailbox password>''',
+  '''password>\nNOTIFY_FROM=Beskos''',
   '''correct-horse-battery(-staple)?-9273''',
   '''GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ''',
   '''sk_test_or_live_key_here''',

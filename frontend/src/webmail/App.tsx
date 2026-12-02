@@ -1,3 +1,4 @@
+import type { JSX } from "react";
 import { useEffect, useRef, useState } from "react";
 import { MFAGate } from "./MFAGate";
 import { useOverlayOpen } from "./overlay";

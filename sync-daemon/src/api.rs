@@ -5,6 +5,8 @@ use std::io::Read;
 
 use anyhow::{bail, Context, Result};
 use serde::Deserialize;
+use ureq::http::Response;
+use ureq::Body;
 
 // folder_id/size/updated_at are part of the feed contract but are not read yet
 // (folder_id will drive the tree mirror; the others are for future telemetry/UX).
@@ -108,20 +110,32 @@ impl Client {
         })
     }
 
-    fn auth(&self, req: ureq::Request) -> ureq::Request {
-        req.set("Authorization", &format!("Bearer {}", self.token))
+    fn auth<B>(&self, req: ureq::RequestBuilder<B>) -> ureq::RequestBuilder<B> {
+        req.header("Authorization", format!("Bearer {}", self.token))
+    }
+
+    /// Sends `body` through the bandwidth limit. The length is not announced up front, so the
+    /// request goes out chunked, as it did before.
+    fn send_throttled(
+        &self,
+        req: ureq::RequestBuilder<ureq::typestate::WithBody>,
+        body: &[u8],
+    ) -> std::result::Result<Response<Body>, ureq::Error> {
+        let mut reader =
+            crate::throttle::ThrottledReader::new(std::io::Cursor::new(body), &self.throttle);
+        req.send(ureq::SendBody::from_reader(&mut reader))
     }
 
     /// Fetches a page of the changes feed starting at the cursor (empty = beginning).
     pub fn changes(&self, cursor: &str, limit: u32) -> Result<ChangesPage> {
         let url = format!("{}/api/sync/files/changes", self.base);
-        let resp = self
+        let mut resp = self
             .auth(ureq::get(&url))
             .query("since", cursor)
-            .query("limit", &limit.to_string())
+            .query("limit", limit.to_string())
             .call()
             .with_context(|| "GET changes failed")?;
-        Ok(resp.into_json::<ChangesPage>()?)
+        Ok(resp.body_mut().read_json::<ChangesPage>()?)
     }
 
     /// Downloads a file's content by id. Returns the bytes.
@@ -132,7 +146,7 @@ impl Client {
             .call()
             .with_context(|| "download failed")?;
         let mut buf = Vec::new();
-        crate::throttle::ThrottledReader::new(resp.into_reader(), &self.throttle)
+        crate::throttle::ThrottledReader::new(resp.into_body().into_reader(), &self.throttle)
             .read_to_end(&mut buf)
             .context("reading download body")?;
         Ok(buf)
@@ -142,18 +156,17 @@ impl Client {
     /// `if_match` is the base hash the daemon knew about; a 412 from the server means a conflict.
     pub fn update_file(&self, id: &str, if_match: &str, body: &[u8]) -> Result<PutOutcome> {
         let url = format!("{}/api/sync/files/{}", self.base, id);
-        let res = self
+        let req = self
             .auth(ureq::put(&url))
-            .set("If-Match", if_match)
-            .set("Content-Type", "application/octet-stream")
-            .send(crate::throttle::ThrottledReader::new(
-                std::io::Cursor::new(body),
-                &self.throttle,
-            ));
+            .header("If-Match", if_match)
+            .header("Content-Type", "application/octet-stream");
+        let res = self.send_throttled(req, body);
         match res {
-            Ok(resp) => Ok(PutOutcome::Updated(resp.into_json::<FileMeta>()?)),
+            Ok(mut resp) => Ok(PutOutcome::Updated(
+                resp.body_mut().read_json::<FileMeta>()?,
+            )),
             // 412 Precondition Failed = the server changed since the base -> conflict (not a fatal error).
-            Err(ureq::Error::Status(412, _)) => Ok(PutOutcome::Conflict),
+            Err(ureq::Error::StatusCode(412)) => Ok(PutOutcome::Conflict),
             Err(e) => Err(anyhow::Error::new(e).context("PUT update failed")),
         }
     }
@@ -168,29 +181,26 @@ impl Client {
         let url = format!("{}/api/sync/files", self.base);
         let mut req = self
             .auth(ureq::post(&url))
-            .set("Content-Type", "application/octet-stream")
+            .header("Content-Type", "application/octet-stream")
             .query("name", name);
         if let Some(fid) = folder_id {
             req = req.query("folder_id", fid);
         }
-        let resp = req
-            .send(crate::throttle::ThrottledReader::new(
-                std::io::Cursor::new(body),
-                &self.throttle,
-            ))
+        let mut resp = self
+            .send_throttled(req, body)
             .with_context(|| "POST create failed")?;
-        Ok(resp.into_json::<FileMeta>()?)
+        Ok(resp.body_mut().read_json::<FileMeta>()?)
     }
 
     /// Per-block hashes of the CURRENT content on the server (to compute the delta).
     pub fn file_blocks(&self, id: &str, block_size: u64) -> Result<BlocksInfo> {
         let url = format!("{}/api/sync/files/{}/blocks", self.base, id);
-        let resp = self
+        let mut resp = self
             .auth(ureq::get(&url))
-            .query("block_size", &block_size.to_string())
+            .query("block_size", block_size.to_string())
             .call()
             .with_context(|| "GET blocks failed")?;
-        Ok(resp.into_json::<BlocksInfo>()?)
+        Ok(resp.body_mut().read_json::<BlocksInfo>()?)
     }
 
     /// Sends ONLY the changed blocks; the server rebuilds the file. `body` is the concatenation of
@@ -210,20 +220,19 @@ impl Client {
             .map(|i| i.to_string())
             .collect::<Vec<_>>()
             .join(",");
-        let res = self
+        let req = self
             .auth(ureq::put(&url))
-            .set("If-Match", if_match)
-            .set("Content-Type", "application/octet-stream")
-            .query("block_size", &block_size.to_string())
-            .query("total_size", &total_size.to_string())
-            .query("blocks", &list)
-            .send(crate::throttle::ThrottledReader::new(
-                std::io::Cursor::new(body),
-                &self.throttle,
-            ));
+            .header("If-Match", if_match)
+            .header("Content-Type", "application/octet-stream")
+            .query("block_size", block_size.to_string())
+            .query("total_size", total_size.to_string())
+            .query("blocks", &list);
+        let res = self.send_throttled(req, &body);
         match res {
-            Ok(resp) => Ok(PutOutcome::Updated(resp.into_json::<FileMeta>()?)),
-            Err(ureq::Error::Status(412, _)) => Ok(PutOutcome::Conflict),
+            Ok(mut resp) => Ok(PutOutcome::Updated(
+                resp.body_mut().read_json::<FileMeta>()?,
+            )),
+            Err(ureq::Error::StatusCode(412)) => Ok(PutOutcome::Conflict),
             Err(e) => Err(anyhow::Error::new(e).context("PUT delta failed")),
         }
     }
@@ -232,7 +241,7 @@ impl Client {
     pub fn trash_file(&self, id: &str) -> Result<()> {
         let url = format!("{}/api/sync/files/{}/trash", self.base, id);
         self.auth(ureq::post(&url))
-            .call()
+            .send_empty()
             .with_context(|| "POST trash failed")?;
         Ok(())
     }
@@ -244,18 +253,18 @@ impl Client {
         if let Some(fid) = folder_id {
             req = req.query("folder_id", fid);
         }
-        let resp = req.call().with_context(|| "POST move failed")?;
-        Ok(resp.into_json::<FileMeta>()?)
+        let mut resp = req.send_empty().with_context(|| "POST move failed")?;
+        Ok(resp.body_mut().read_json::<FileMeta>()?)
     }
 
     /// The user's whole folder tree.
     pub fn folders(&self) -> Result<Vec<Folder>> {
         let url = format!("{}/api/sync/folders", self.base);
-        let resp = self
+        let mut resp = self
             .auth(ureq::get(&url))
             .call()
             .with_context(|| "GET folders failed")?;
-        Ok(resp.into_json::<FoldersPage>()?.folders)
+        Ok(resp.body_mut().read_json::<FoldersPage>()?.folders)
     }
 
     /// Creates a folder (only for the segments that do not exist yet).
@@ -265,7 +274,7 @@ impl Client {
         if let Some(pid) = parent_id {
             req = req.query("parent_id", pid);
         }
-        let resp = req.call().with_context(|| "POST folder failed")?;
-        Ok(resp.into_json::<Folder>()?)
+        let mut resp = req.send_empty().with_context(|| "POST folder failed")?;
+        Ok(resp.body_mut().read_json::<Folder>()?)
     }
 }

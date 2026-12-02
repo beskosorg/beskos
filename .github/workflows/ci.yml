@@ -16,12 +16,12 @@ jobs:
     name: Secret scanning (gitleaks)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
-          go-version: "1.25.13"
+          go-version: "1.26.11"
       - run: go install github.com/zricethezav/gitleaks/v8@v8.24.3
       - run: $(go env GOPATH)/bin/gitleaks git --redact --no-banner --config .gitleaks.toml .
   backend:
@@ -31,10 +31,10 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
-          go-version: "1.25.13"
+          go-version: "1.26.11"
           cache-dependency-path: backend/go.sum
       - name: gofmt (no unformatted files)
         run: |
@@ -86,10 +86,10 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version: "22"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       # --legacy-peer-deps: same flag the Makefile's `make deps` uses (unresolved peer
@@ -112,7 +112,7 @@ jobs:
       run:
         working-directory: sync-daemon
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
@@ -133,11 +133,11 @@ jobs:
       run:
         working-directory: frontend/src-tauri
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version: "22"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       # Tauri 2's system dependencies on Linux (webkit2gtk 4.1 + window libs).
